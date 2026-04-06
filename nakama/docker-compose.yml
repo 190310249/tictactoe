@@ -1,0 +1,65 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:14-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nakama
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localpassword}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nakama"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nakama_net
+
+  nakama:
+    image: heroiclabs/nakama:3.22.0
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint:
+      - "/bin/sh"
+      - "-ecx"
+      - |
+        /nakama/nakama migrate up \
+          --database.address postgres:${POSTGRES_PASSWORD:-localpassword}@postgres:5432/nakama && \
+        exec /nakama/nakama \
+          --name nakama1 \
+          --database.address postgres:${POSTGRES_PASSWORD:-localpassword}@postgres:5432/nakama \
+          --socket.server_key ${SERVER_KEY:-defaultkey} \
+          --runtime.js_entrypoint dist/index.js \
+          --session.token_expiry_sec 7200 \
+          --socket.max_message_size_bytes 4096 \
+          --console.username ${CONSOLE_USERNAME:-admin} \
+          --console.password ${CONSOLE_PASSWORD:-adminpassword}
+    volumes:
+      - ./modules/dist:/nakama/data/modules/dist
+      - nakama_data:/nakama/data
+    ports:
+      - "7349:7349"   # Client API (gRPC)
+      - "7350:7350"   # Client API (HTTP)
+      - "7351:7351"   # Console
+    environment:
+      - NAKAMA_RUNTIME_JS_ENTRYPOINT=dist/index.js
+    networks:
+      - nakama_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7350/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  nakama_data:
+
+networks:
+  nakama_net:
+    driver: bridge

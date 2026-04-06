@@ -1,0 +1,15 @@
+{
+  "name": "lila-tictactoe-nakama",
+  "version": "1.0.0",
+  "description": "LILA Engineering - Multiplayer Tic-Tac-Toe Nakama Backend",
+  "scripts": {
+    "build": "npx esbuild modules/tictactoe.ts --bundle --platform=node --target=es5 --outfile=modules/dist/index.js --global-name=InitModule --footer:js='InitModule(ctx,logger,nk,initializer)'",
+    "watch": "npm run build -- --watch",
+    "clean": "rm -rf modules/dist"
+  },
+  "devDependencies": {
+    "@heroiclabs/nakama-runtime": "^1.1.0",
+    "esbuild": "^0.20.0",
+    "typescript": "^5.0.0"
+  }
+}
